@@ -1,0 +1,1221 @@
+---
+title: "Modelos de Regresión con Caret"
+subtitle: "Evaluación, selección del mejor modelo y validación cruzada"
+author: 
+  - name: Edison Rivera Rivera<br>Katerine Petrel Bernal<br>Antonio Jaraba<br>Adriana Constanza Rodriguez<br>Yesica Lorena Jaramillo
+    affiliation: "Escuela Superior de Administración Pública"
+    affiliation-url: "https://www.esap.edu.co/"
+date: today
+lang: es
+title-block-banner: "#98b6ed"
+
+format:
+  html:
+    page-layout: full
+    fontsize: 14pt
+    toc: true
+    toc-depth: 3
+    toc-location: right
+    number-sections: true
+    code-fold: true
+    code-summary: "Ver código"
+    theme: dark
+    highlight-style: monokai
+    html-math-method: katex
+    smooth-scroll: true
+    link-external-newwindow: true
+    code-overflow: scroll
+    favicon: favicon.ico
+    css: estilos.css
+    
+editor: visual
+
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
+    fig.align: center
+    fig.width: 6
+    fig.height: 6
+    out.width: "70%"
+---
+
+```{=html}
+<div style="position:absolute; top:10px; right:10px;">
+<img src="Logo_Esap.png" width="150">
+</div>
+```
+
+```{=html}
+<style>
+body{
+  background-color:#f7f6ed;
+  font-size:130%;
+  text-align:justify;
+}
+</style>
+```
+
+**Solución de actividades**
+
+# .Actividad 1. Comprensión conceptual
+
+**1. ¿Cuál es la diferencia entre entrenar y evaluar 
+un modelo de regresión?**
+
+Entrenar un modelo consiste en utilizar un conjunto 
+de datos para que el algoritmo aprenda las relaciones 
+entre las variables y pueda realizar predicciones.
+
+Evaluar consiste en verificar qué tan acertadas son 
+esas predicciones utilizando datos que no participaron 
+en su entrenamiento.
+
+**2. ¿Por qué se debe reservar un conjunto de prueba?**
+
+Porque permite conocer el desempeño del modelo frente 
+a información nueva. De esta manera, podemos verificar 
+si el modelo tiene capacidad de generalizar sus 
+predicciones y no solamente de ajustarse a los datos 
+con los que fue entrenado.
+
+**3. ¿Qué es un hiperparámetro? Mencione dos ejemplos.**
+
+Un hiperparámetro es una configuración del algoritmo 
+que permite controlar la forma en que se realiza 
+el aprendizaje.
+
+Dos ejemplos son:
+
+- cp: controla la complejidad de un árbol de regresión.
+- mtry: determina el número de variables consideradas 
+  en cada división de un bosque aleatorio.
+
+**4. Explique cómo funciona una validación cruzada 
+de cinco pliegues.**
+
+Consiste en dividir los datos de entrenamiento en 
+cinco grupos. Se utilizan cuatro grupos para entrenar 
+el modelo y el grupo restante para evaluarlo.
+
+Este procedimiento se repite cinco veces, cambiando 
+el grupo utilizado para la validación. Finalmente, 
+se promedian las métricas obtenidas para conocer 
+el desempeño del modelo.
+
+**5. ¿Por qué no es correcto seleccionar el mejor 
+modelo utilizando el conjunto de prueba repetidamente?**
+
+Porque al utilizar repetidamente los datos de prueba 
+para seleccionar o modificar el modelo, estos dejan 
+de ser una evaluación independiente.
+
+Esto puede generar resultados demasiado optimistas 
+que no reflejen su verdadero desempeño frente a 
+información nueva.
+
+**6. ¿Qué diferencia existe entre RMSE y MAE?**
+
+El MAE representa el promedio de las diferencias 
+absolutas entre los valores observados y predichos.
+
+El RMSE también mide el error de predicción, pero 
+penaliza con mayor intensidad los errores grandes.
+
+Ambas métricas se expresan en las mismas unidades 
+de la variable que se desea predecir. Generalmente, 
+cuanto menores sean sus valores, mejor será el 
+desempeño predictivo.
+
+**7. ¿Por qué un modelo con mejor desempeño predictivo 
+no necesariamente es el más conveniente para una 
+entidad pública?**
+
+Porque una entidad pública no solamente debe buscar 
+predicciones acertadas, sino también garantizar 
+la transparencia, la equidad, la protección de los 
+datos y la facilidad para explicar sus decisiones.
+
+Un modelo más sencillo puede ser más conveniente 
+si permite comprender los resultados, facilita 
+el control institucional y reduce los riesgos 
+de afectar injustamente a los ciudadanos.
+
+# .Actividad 2. Modificación del ejemplo
+
+Para el desarrollo de esta actividad se retoma el 
+ejemplo de predicción del tiempo de resolución de 
+trámites administrativos, modificando la semilla, 
+la distribución de los datos y la configuración 
+de la validación cruzada.
+
+**Carga de paquetes**
+
+```{r}
+library(caret)
+library(rpart)
+library(randomForest)
+library(ggplot2)
+```
+
+## .Construcción de una base simulada
+
+Se genera una base de datos simulada de 300 
+observaciones relacionadas con la atención de 
+trámites en una entidad pública.
+
+La variable respuesta corresponde al tiempo 
+promedio de resolución de los trámites, medido 
+en días.
+
+```{r}
+set.seed(2027)
+
+n <- 300
+
+datos <- data.frame(
+  funcionarios = sample(4:25, n, replace = TRUE),
+  tramites_semana = round(runif(n, 40, 220)),
+  capacitacion_horas = round(runif(n, 0, 40), 1),
+  porcentaje_digital = round(runif(n, 10, 95), 1),
+  experiencia_promedio = round(runif(n, 1, 20), 1)
+)
+
+datos$tiempo_resolucion <- with(
+  datos,
+  18 +
+    0.055 * tramites_semana -
+    0.32 * funcionarios -
+    0.10 * capacitacion_horas -
+    0.075 * porcentaje_digital -
+    0.12 * experiencia_promedio +
+    rnorm(n, mean = 0, sd = 2.8)
+)
+
+datos$tiempo_resolucion <- pmax(
+  datos$tiempo_resolucion, 1
+)
+
+head(datos)
+```
+**Interpretación de los resultados**
+
+Se obtiene una base de datos de 300 observaciones 
+con cinco variables predictoras y una variable 
+respuesta, correspondiente al tiempo promedio 
+de resolución de los trámites administrativos.
+
+La simulación permite representar diferentes 
+condiciones de atención, considerando la cantidad 
+de funcionarios, la carga laboral, la capacitación, 
+la digitalización y la experiencia del personal.
+
+Desde la Administración Pública, estas variables 
+permiten estudiar factores relacionados con la 
+eficiencia en la prestación de los servicios 
+a la ciudadanía.
+
+Es importante aclarar que los datos son simulados 
+y no corresponden a registros reales de una 
+entidad pública.
+
+## .Exploración inicial de los datos
+
+**Estructura de la base de datos**
+
+```{r}
+str(datos)
+```
+
+**Resumen estadístico de las variables**
+
+```{r}
+summary(datos)
+```
+
+**Verificación de valores faltantes**
+
+```{r}
+colSums(is.na(datos))
+```
+
+**Representación gráfica**
+
+```{r}
+ggplot(datos, aes(
+  x = tramites_semana,
+  y = tiempo_resolucion
+)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(method = "loess", se = TRUE) +
+  labs(
+    title = "Volumen de trámites y tiempo de resolución",
+    x = "Trámites recibidos por semana",
+    y = "Tiempo promedio de resolución (días)"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación de los resultados**
+
+La exploración inicial permite conocer la estructura 
+de la base de datos, identificar las características 
+de las variables y verificar la existencia de 
+posibles valores faltantes.
+
+El gráfico de dispersión permite analizar la relación 
+entre la cantidad de trámites recibidos por semana 
+y el tiempo promedio de resolución.
+
+Desde la Administración Pública, este análisis 
+permite estudiar cómo la carga laboral puede 
+estar asociada con los tiempos de atención 
+a la ciudadanía.
+
+Sin embargo, esta relación estadística no demuestra 
+necesariamente una relación de causalidad.
+
+## .Separación de los datos
+
+Se destina el 70 % de las observaciones para 
+el entrenamiento de los modelos y el 30 % para 
+la evaluación final, de acuerdo con las 
+indicaciones de la actividad.
+
+```{r}
+set.seed(123)
+
+indice <- createDataPartition(
+  y = datos$tiempo_resolucion,
+  p = 0.70,
+  list = FALSE
+)
+
+entrenamiento <- datos[indice, ]
+prueba <- datos[-indice, ]
+
+dim(entrenamiento)
+```
+
+```{r}
+dim(prueba)
+```
+
+**Interpretación de los resultados**
+
+De las 300 observaciones simuladas, 212 fueron 
+destinadas al entrenamiento de los modelos y 88 
+a la evaluación final.
+
+Esta separación permite que los modelos aprendan 
+a partir de los datos de entrenamiento y que su 
+capacidad predictiva sea evaluada con información 
+que no participó en dicho proceso.
+
+Desde la Administración Pública, este procedimiento 
+permite evaluar la capacidad de los modelos para 
+predecir el tiempo de resolución de nuevos trámites 
+administrativos.
+
+## .Configuración de la validación cruzada
+
+Se configura una validación cruzada de diez 
+pliegues con tres repeticiones para evaluar 
+el desempeño de los modelos de regresión.
+
+```{r}
+control <- trainControl(
+  method = "repeatedcv",
+  number = 10,
+  repeats = 3,
+  savePredictions = "final"
+)
+
+control$method
+control$number
+control$repeats
+```
+
+**Interpretación de los resultados**
+
+La validación cruzada divide los datos de 
+entrenamiento en diez grupos, utilizando nueve 
+para entrenar el modelo y uno para validarlo.
+
+Este procedimiento se realiza tres veces, 
+obteniendo un total de 30 evaluaciones por 
+cada configuración del modelo.
+
+Desde la Administración Pública, esta metodología 
+contribuye a obtener estimaciones más confiables 
+del desempeño predictivo de los modelos y facilita 
+la selección de herramientas que apoyen la 
+planeación institucional y la toma de decisiones.
+
+## .Entrenamiento del modelo de regresión lineal
+
+Se entrena un modelo de regresión lineal múltiple 
+para predecir el tiempo promedio de resolución 
+de los trámites administrativos, utilizando las 
+cinco variables predictoras de la base simulada.
+
+Se utiliza el RMSE como métrica principal para 
+evaluar el desempeño del modelo.
+
+```{r}
+set.seed(123)
+
+modelo_lm <- train(
+  tiempo_resolucion ~ .,
+  data = entrenamiento,
+  method = "lm",
+  trControl = control,
+  metric = "RMSE"
+)
+
+modelo_lm
+```
+**Interpretación de los resultados**
+
+El modelo de regresión lineal obtuvo un RMSE 
+de 2.7661 y un MAE de 2.2676, lo que indica 
+que las predicciones presentan un error 
+absoluto promedio de aproximadamente 2.27 días.
+
+El R² obtenido fue de 0.7207, lo que refleja 
+una capacidad predictiva favorable respecto 
+a la variabilidad del tiempo de resolución 
+de los trámites administrativos.
+
+Desde la Administración Pública, este modelo 
+podría contribuir a estimar los tiempos de 
+atención, mejorar la distribución del personal 
+y fortalecer la eficiencia institucional.
+
+Sin embargo, es necesario comparar estos 
+resultados con los demás modelos antes de 
+seleccionar el de mejor desempeño predictivo.
+
+## .Entrenamiento del árbol de regresión
+
+Se entrena un árbol de regresión para predecir 
+el tiempo de resolución de los trámites 
+administrativos.
+
+Se evalúan diferentes valores del parámetro 
+de complejidad cp para seleccionar la configuración 
+que presente el menor RMSE.
+
+```{r}
+rejilla_arbol <- expand.grid(
+  cp = seq(0.001, 0.05, length.out = 10)
+)
+
+set.seed(123)
+
+modelo_arbol <- train(
+  tiempo_resolucion ~ .,
+  data = entrenamiento,
+  method = "rpart",
+  trControl = control,
+  tuneGrid = rejilla_arbol,
+  metric = "RMSE"
+)
+
+modelo_arbol
+```
+
+**Selección del parámetro de complejidad**
+
+```{r}
+modelo_arbol$bestTune
+```
+
+**Interpretación de los resultados**
+
+El árbol de regresión obtuvo un RMSE de 
+3.7253, un R² de 0.4940 y un MAE de 3.0345.
+
+El parámetro de complejidad seleccionado 
+fue cp = 0.001, debido a que presentó el 
+menor RMSE entre las configuraciones evaluadas.
+
+En comparación con la regresión lineal, 
+el árbol de regresión presenta mayores 
+errores de predicción y un menor R².
+
+Desde la Administración Pública, este modelo 
+permite identificar patrones y condiciones 
+relacionadas con los tiempos de resolución 
+de los trámites administrativos, aunque su 
+desempeño predictivo es inferior al modelo 
+lineal en este ejercicio.
+
+## .Entrenamiento del bosque aleatorio
+
+El bosque aleatorio combina múltiples árboles 
+de decisión para mejorar la capacidad predictiva.
+
+El parámetro mtry determina el número de 
+variables predictoras consideradas en cada 
+división del árbol.
+
+```{r}
+rejilla_rf <- expand.grid(
+  mtry = 1:5
+)
+
+set.seed(123)
+
+modelo_rf <- train(
+  tiempo_resolucion ~ .,
+  data = entrenamiento,
+  method = "rf",
+  trControl = control,
+  tuneGrid = rejilla_rf,
+  metric = "RMSE",
+  ntree = 300,
+  importance = TRUE
+)
+
+modelo_rf
+```
+
+**Selección del mejor parámetro mtry**
+
+```{r}
+modelo_rf$bestTune
+```
+
+**Interpretación de los resultados**
+
+El modelo de bosque aleatorio obtuvo un RMSE 
+de 3.0819, un R² de 0.6484 y un MAE de 2.5754.
+
+El parámetro óptimo fue mtry = 3, lo que 
+significa que se consideran tres variables 
+predictoras en cada división de los árboles.
+
+El bosque aleatorio presenta un mejor desempeño 
+predictivo que el árbol de regresión, aunque 
+no supera los resultados de la regresión lineal.
+
+Desde la Administración Pública, este modelo 
+permite identificar patrones complejos en los 
+tiempos de resolución de los trámites y puede 
+contribuir a mejorar la planeación institucional 
+y la distribución de los recursos.
+
+## .Comparación de los modelos durante la validación cruzada
+
+```{r}
+comparacion_cv <- resamples(
+  list(
+    Lineal = modelo_lm,
+    Arbol = modelo_arbol,
+    Bosque_aleatorio = modelo_rf
+  )
+)
+
+summary(comparacion_cv)
+```
+
+**Gráfico de comparación**
+
+```{r}
+bwplot(comparacion_cv, metric = "RMSE")
+```
+
+**Tabla comparativa de los modelos**
+
+```{r}
+resultados_cv <- data.frame(
+  Modelo = c("Regresión lineal", "Árbol",
+             "Bosque aleatorio"),
+  RMSE_CV = c(
+    min(modelo_lm$results$RMSE),
+    min(modelo_arbol$results$RMSE),
+    min(modelo_rf$results$RMSE)
+  ),
+  MAE_CV = c(
+    modelo_lm$results$MAE[which.min(modelo_lm$results$RMSE)],
+    modelo_arbol$results$MAE[which.min(modelo_arbol$results$RMSE)],
+    modelo_rf$results$MAE[which.min(modelo_rf$results$RMSE)]
+  ),
+  R2_CV = c(
+    modelo_lm$results$Rsquared[which.min(modelo_lm$results$RMSE)],
+    modelo_arbol$results$Rsquared[which.min(modelo_arbol$results$RMSE)],
+    modelo_rf$results$Rsquared[which.min(modelo_rf$results$RMSE)]
+  )
+)
+
+resultados_cv[order(resultados_cv$RMSE_CV), ]
+```
+
+**Interpretación de los resultados**
+
+La comparación de los tres modelos mediante 
+validación cruzada muestra que la regresión 
+lineal presenta el mejor desempeño predictivo, 
+con un RMSE de 2.7661, un MAE de 2.2676 
+y un R² de 0.7207.
+
+El bosque aleatorio ocupa el segundo lugar, 
+con un RMSE de 3.0819, mientras que el árbol 
+de regresión presenta el mayor error, con 
+un RMSE de 3.7253.
+
+La representación gráfica permite observar 
+que la regresión lineal presenta menores 
+valores de RMSE durante la validación cruzada.
+
+Desde la Administración Pública, la regresión 
+lineal representa una alternativa favorable 
+por su capacidad predictiva, facilidad de 
+interpretación y transparencia para apoyar 
+la toma de decisiones institucionales.
+
+## .Evaluación final con el conjunto de prueba
+
+Los modelos entrenados se evalúan utilizando 
+observaciones que no participaron en el 
+entrenamiento ni en la validación cruzada.
+
+**Obtención de las predicciones**
+
+```{r}
+pred_lm <- predict(
+  modelo_lm, newdata = prueba
+)
+
+pred_arbol <- predict(
+  modelo_arbol, newdata = prueba
+)
+
+pred_rf <- predict(
+  modelo_rf, newdata = prueba
+)
+```
+
+**Evaluación del desempeño predictivo**
+
+```{r}
+resultados_prueba <- rbind(
+  Lineal = postResample(
+    pred_lm, prueba$tiempo_resolucion
+  ),
+  Arbol = postResample(
+    pred_arbol, prueba$tiempo_resolucion
+  ),
+  Bosque_aleatorio = postResample(
+    pred_rf, prueba$tiempo_resolucion
+  )
+)
+
+resultados_prueba
+```
+**Interpretación de los resultados**
+
+La evaluación con el conjunto de prueba 
+confirma que la regresión lineal presenta 
+el mejor desempeño predictivo, con un RMSE 
+de 2.7718, un MAE de 2.2949 y un R² de 0.6992.
+
+El bosque aleatorio ocupa el segundo lugar, 
+mientras que el árbol de regresión presenta 
+los mayores errores de predicción.
+
+Estos resultados son consistentes con los 
+obtenidos durante la validación cruzada.
+
+Desde la Administración Pública, la regresión 
+lineal constituye una herramienta favorable 
+para estimar los tiempos de resolución de 
+los trámites administrativos y apoyar la 
+planeación de los recursos institucionales.
+
+## .Comparación de valores observados y predichos
+
+```{r}
+nombre_ganador <- "Regresión lineal"
+
+modelo_ganador <- modelo_lm
+
+predicciones <- pred_lm
+
+resultado_prueba <- data.frame(
+  Observado = prueba$tiempo_resolucion,
+  Predicho = as.numeric(predicciones)
+)
+
+ggplot(resultado_prueba,
+       aes(x = Observado, y = Predicho)) +
+  geom_point(alpha = 0.7) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = paste(
+      "Valores observados y predichos:",
+      nombre_ganador
+    ),
+    x = "Tiempo observado (días)",
+    y = "Tiempo predicho (días)"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación de los resultados**
+
+La gráfica muestra una relación positiva entre 
+los valores observados y los valores predichos 
+por el modelo de regresión lineal.
+
+La línea diagonal representa una predicción 
+perfecta. Se observa que una parte importante 
+de los puntos se encuentra cerca de esta línea, 
+aunque existen algunas diferencias entre los 
+tiempos observados y estimados.
+
+Los puntos ubicados por encima de la línea 
+representan sobreestimaciones, mientras que 
+los ubicados por debajo representan 
+subestimaciones.
+
+## .Análisis de los errores
+
+Se calcula la diferencia entre los tiempos 
+observados y los tiempos predichos por el 
+modelo seleccionado.
+
+```{r}
+resultado_prueba$Error <- (
+  resultado_prueba$Observado -
+  resultado_prueba$Predicho
+)
+
+ggplot(resultado_prueba, 
+       aes(x = Predicho, y = Error)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Errores de predicción del modelo seleccionado",
+    x = "Tiempo predicho (días)",
+    y = "Error: observado - predicho"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación de los resultados**
+
+La gráfica muestra que los errores de predicción
+se distribuyen por encima y por debajo de cero,
+sin presentar un patrón claramente definido.
+
+Los errores positivos indican que el modelo
+subestima el tiempo de resolución, mientras que
+los errores negativos indican que lo sobreestima.
+
+Aunque algunos errores presentan diferencias
+considerables, el modelo obtuvo un error absoluto
+medio de 2.29 días en el conjunto de prueba.
+
+Desde la Administración Pública, estos resultados
+permiten reconocer las limitaciones del modelo
+y la importancia de utilizar las predicciones
+como una herramienta de apoyo para la toma
+de decisiones institucionales.
+
+## .Interpretación en el contexto público
+
+La regresión lineal presentó el mejor desempeño
+predictivo entre los tres modelos evaluados,
+obteniendo un RMSE de 2.77 días y un MAE de
+2.29 días en el conjunto de prueba.
+
+Su aplicación en una entidad pública podría
+contribuir a:
+
+- Estimar los tiempos de resolución de trámites.
+- Identificar posibles retrasos administrativos.
+- Planificar la asignación de funcionarios.
+- Orientar estrategias de capacitación.
+- Mejorar la organización de los servicios
+  prestados a la ciudadanía.
+
+Sin embargo, los resultados corresponden a datos
+simulados, por lo que sería necesario evaluar
+el modelo con información real antes de
+implementarlo en una entidad pública.
+
+## .Selección definitiva del mejor modelo
+
+En la siguiente tabla se presentan los resultados
+del modelo seleccionado durante la validación
+cruzada y la evaluación final.
+
+| Métrica | Validación cruzada | Prueba |
+|---|---:|---:|
+| RMSE | 2.7661 | 2.7718 |
+| MAE | 2.2676 | 2.2949 |
+| R² | 0.7207 | 0.6992 |
+
+**Justificación de la selección**
+
+Se selecciona la regresión lineal porque obtuvo
+los menores valores de RMSE y MAE frente al
+árbol de regresión y al bosque aleatorio.
+
+Además, la similitud entre los resultados de
+la validación cruzada y del conjunto de prueba
+sugiere un desempeño predictivo estable.
+
+Su facilidad de interpretación y transparencia
+también favorecen su utilización como herramienta
+de apoyo en la Administración Pública.
+
+## .Selección definitiva del mejor modelo
+
+En la siguiente tabla se presentan los resultados
+del modelo seleccionado durante la validación
+cruzada y la evaluación final.
+
+| Métrica | Validación cruzada | Prueba |
+|---|---:|---:|
+| RMSE | 2.7661 | 2.7718 |
+| MAE | 2.2676 | 2.2949 |
+| R² | 0.7207 | 0.6992 |
+
+**Justificación de la selección**
+
+Se selecciona la regresión lineal porque obtuvo
+los menores valores de RMSE y MAE frente al
+árbol de regresión y al bosque aleatorio.
+
+Además, la similitud entre los resultados de
+la validación cruzada y del conjunto de prueba
+sugiere un desempeño predictivo estable.
+
+Su facilidad de interpretación y transparencia
+también favorecen su utilización como herramienta
+de apoyo en la Administración Pública.
+
+## .Buenas prácticas y errores frecuentes
+
+**Fuga de información**
+
+Para evitar la fuga de información, se separaron
+los datos antes de entrenar los modelos y se
+aplicó la validación cruzada únicamente al
+conjunto de entrenamiento.
+
+**Datos temporales**
+
+En este ejercicio se utilizaron datos simulados
+sin una estructura temporal definida.
+
+Si se utilizaran datos históricos de una entidad
+pública, sería necesario respetar su orden
+cronológico durante el entrenamiento y la
+evaluación.
+
+**Reproducibilidad**
+
+Se utilizaron semillas aleatorias mediante
+la función set.seed(), lo que facilita la
+reproducción de los resultados bajo las mismas
+condiciones de ejecución.
+
+También se mantuvieron las mismas condiciones
+de validación cruzada para los tres modelos,
+permitiendo una comparación más consistente.
+
+# .Actividad 3. Predicción de costos de atención ciudadana
+
+Una alcaldía busca predecir el costo mensual
+de funcionamiento de sus puntos de atención
+ciudadana, con el propósito de mejorar la
+planeación presupuestal y la asignación de
+los recursos públicos.
+
+Para este ejercicio se construye una base
+simulada de 400 observaciones y se comparan
+tres modelos de regresión mediante el paquete
+caret.
+
+## .Descripción de las variables
+
+| Variable | Descripción | Tipo |
+|---|---|---|
+| usuarios | Usuarios atendidos mensualmente | Cuantitativa |
+| funcionarios | Número de funcionarios | Cuantitativa |
+| horas_extra | Horas extras mensuales | Cuantitativa |
+| porcentaje_virtual | Porcentaje de trámites virtuales | Cuantitativa |
+| area_m2 | Área física del punto de atención | Cuantitativa |
+| costo_mensual | Costo mensual en millones de pesos | Cuantitativa |
+
+La variable dependiente es costo_mensual,
+mientras que las cinco variables restantes
+corresponden a los predictores del modelo.
+
+## .Construcción de una base simulada
+
+Se generan 400 observaciones ficticias sobre
+los costos mensuales de funcionamiento de
+los puntos de atención ciudadana de una alcaldía.
+
+```{r}
+set.seed(2027)
+
+n_costos <- 400
+
+datos_costos <- data.frame(
+  usuarios = sample(300:3000, n_costos, replace = TRUE),
+  funcionarios = sample(4:25, n_costos, replace = TRUE),
+  horas_extra = round(runif(n_costos, 0, 120), 1),
+  porcentaje_virtual = round(runif(n_costos, 10, 90), 1),
+  area_m2 = round(runif(n_costos, 80, 500), 1)
+)
+
+datos_costos$costo_mensual <- with(
+  datos_costos,
+  8 +
+    0.005 * usuarios +
+    2.5 * funcionarios +
+    0.08 * horas_extra -
+    0.12 * porcentaje_virtual +
+    0.035 * area_m2 +
+    rnorm(n_costos, mean = 0, sd = 4)
+)
+
+datos_costos$costo_mensual <- round(
+  pmax(datos_costos$costo_mensual, 1), 2
+)
+
+head(datos_costos)
+```
+
+**Interpretación de los resultados**
+
+La base simulada contiene 400 observaciones
+y seis variables relacionadas con los costos
+de atención ciudadana.
+
+En la simulación se plantea que el número de
+usuarios, los funcionarios, las horas extras
+y el área física incrementan los costos de
+funcionamiento, mientras que la virtualización
+de los trámites contribuye a reducirlos.
+
+Los datos son ficticios y tienen una finalidad
+exclusivamente académica.
+
+## .Separación de los datos y validación cruzada
+
+```{r}
+library(caret)
+
+set.seed(123)
+
+indice_costos <- createDataPartition(
+  datos_costos$costo_mensual,
+  p = 0.80,
+  list = FALSE
+)
+
+entrenamiento_costos <- datos_costos[indice_costos, ]
+prueba_costos <- datos_costos[-indice_costos, ]
+
+dim(entrenamiento_costos)
+dim(prueba_costos)
+
+control_costos <- trainControl(
+  method = "repeatedcv",
+  number = 5,
+  repeats = 3,
+  savePredictions = "final"
+)
+```
+
+Se reserva aproximadamente el 80 % de los datos
+para entrenamiento y el 20 % para prueba.
+Se realizan 15 evaluaciones por cada
+configuración mediante validación cruzada.
+
+## .Entrenamiento de los modelos
+
+**Regresión lineal**
+
+```{r}
+set.seed(123)
+
+lm_costos <- train(
+  costo_mensual ~ .,
+  data = entrenamiento_costos,
+  method = "lm",
+  trControl = control_costos,
+  metric = "RMSE"
+)
+
+lm_costos
+```
+
+**Árbol de regresión**
+
+```{r}
+set.seed(123)
+
+arbol_costos <- train(
+  costo_mensual ~ .,
+  data = entrenamiento_costos,
+  method = "rpart",
+  trControl = control_costos,
+  tuneGrid = expand.grid(
+    cp = seq(0.001, 0.05, length.out = 10)
+  ),
+  metric = "RMSE"
+)
+
+arbol_costos
+arbol_costos$bestTune
+```
+
+**Bosque aleatorio**
+
+```{r}
+set.seed(123)
+
+rf_costos <- train(
+  costo_mensual ~ .,
+  data = entrenamiento_costos,
+  method = "rf",
+  trControl = control_costos,
+  tuneGrid = expand.grid(mtry = 1:5),
+  metric = "RMSE",
+  ntree = 300,
+  importance = TRUE
+)
+
+rf_costos
+rf_costos$bestTune
+```
+
+## .Comparación de los modelos
+
+```{r}
+modelos_costos <- list(
+  Lineal = lm_costos,
+  Arbol = arbol_costos,
+  Bosque_aleatorio = rf_costos
+)
+
+comparacion_costos <- resamples(modelos_costos)
+
+summary(comparacion_costos)
+
+bwplot(comparacion_costos, metric = "RMSE")
+```
+
+## .Selección del mejor modelo
+
+```{r}
+rmse_costos <- sapply(
+  modelos_costos,
+  function(m) min(m$results$RMSE)
+)
+
+rmse_costos
+
+ganador_costos <- names(which.min(rmse_costos))
+
+ganador_costos
+```
+
+## .Evaluación con el conjunto de prueba
+
+```{r}
+resultados_costos <- t(sapply(
+  modelos_costos,
+  function(m) postResample(
+    predict(m, newdata = prueba_costos),
+    prueba_costos$costo_mensual
+  )
+))
+
+knitr::kable(round(resultados_costos, 4))
+```
+
+## .Valores observados y predichos
+
+```{r}
+predicciones_costos <- data.frame(
+  Observado = prueba_costos$costo_mensual,
+  Predicho = predict(
+    modelos_costos[[ganador_costos]],
+    newdata = prueba_costos
+  )
+)
+
+ggplot(predicciones_costos,
+       aes(x = Observado, y = Predicho)) +
+  geom_point(alpha = 0.7) +
+  geom_abline(intercept = 0, slope = 1,
+              linetype = "dashed") +
+  labs(
+    title = "Costos observados y predichos",
+    x = "Costo observado (millones de pesos)",
+    y = "Costo predicho (millones de pesos)"
+  ) +
+  theme_minimal()
+```
+
+## .Análisis de los errores
+
+```{r}
+predicciones_costos$Error <-
+  predicciones_costos$Observado -
+  predicciones_costos$Predicho
+
+ggplot(predicciones_costos,
+       aes(x = Predicho, y = Error)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(yintercept = 0,
+             linetype = "dashed") +
+  labs(
+    title = "Errores de predicción de costos",
+    x = "Costo predicho",
+    y = "Error de predicción"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación general de los resultados**
+
+Mediante una base simulada de 400 observaciones,
+se evaluaron tres modelos de regresión para
+predecir los costos mensuales de funcionamiento
+de los puntos de atención ciudadana.
+
+La validación cruzada de cinco pliegues con
+tres repeticiones permitió comparar el desempeño
+predictivo de la regresión lineal, el árbol de
+regresión y el bosque aleatorio, utilizando
+las métricas RMSE, MAE y R².
+
+La selección del mejor modelo se realizó
+considerando el menor RMSE obtenido durante
+la validación cruzada. Posteriormente, se evaluó
+su capacidad predictiva mediante el conjunto
+de prueba y el análisis gráfico de los errores.
+
+Desde la Administración Pública, este ejercicio
+permite comprender cómo los modelos predictivos
+pueden contribuir a la planeación presupuestal,
+la optimización de los recursos públicos y la
+estimación de los costos de funcionamiento
+de las entidades.
+
+Sin embargo, al tratarse de datos simulados,
+es necesario validar estos resultados con
+información real antes de implementar el
+modelo en una institución pública.
+
+# .Actividad 4. Análisis crítico de una aplicación pública
+
+Una gobernación utiliza un modelo predictivo para
+estimar los tiempos de respuesta a las solicitudes
+ciudadanas.
+
+El modelo obtiene un RMSE general de 2 días,
+pero presenta diferencias entre los territorios:
+
+| Tipo de municipio | RMSE |
+|---|---:|
+| General | 2 días |
+| Rural | 5 días |
+| Urbano | 1.5 días |
+
+**1. ¿El modelo resulta adecuado para todos los municipios?**
+
+No, porque su desempeño es desigual. Aunque el
+resultado general parece favorable, el error en
+los municipios rurales es considerablemente mayor.
+Por lo tanto, no se puede garantizar la misma
+confiabilidad en todos los territorios.
+
+**2. ¿Qué consecuencias puede generar esta desigualdad?**
+
+Podría generar una distribución inadecuada de los
+recursos públicos, dificultades en la planeación
+institucional y mayores retrasos en la atención
+de las comunidades rurales, profundizando las
+brechas territoriales existentes.
+
+**3. ¿Qué factores podrían explicar estas diferencias?**
+
+Las diferencias podrían estar relacionadas con
+la conectividad a internet, la disponibilidad de
+funcionarios, la infraestructura tecnológica,
+la dispersión geográfica, la capacidad institucional
+y la calidad de la información disponible.
+
+**4. ¿Qué análisis adicionales deberían realizarse?**
+
+Se recomienda comparar las métricas RMSE, MAE
+y R² por municipio, revisar la representatividad
+de los datos rurales, analizar los errores de
+predicción y evaluar el modelo con información
+de diferentes territorios y periodos.
+
+**5. ¿Qué medidas permitirían fortalecer la equidad
+y la transparencia?**
+
+Se propone mejorar la recolección de datos rurales,
+incorporar variables que reflejen las condiciones
+territoriales, evaluar modelos diferenciados,
+publicar los criterios de funcionamiento del
+modelo y realizar un seguimiento periódico
+de sus resultados.
+
+Además, las predicciones deben contar con
+supervisión humana y utilizarse como herramienta
+de apoyo, garantizando que las decisiones públicas
+no perjudiquen a las comunidades más vulnerables.
+
+# .Conclusión general
+
+El desarrollo de este taller permitió comprender
+la importancia de los modelos de regresión y
+la validación cruzada como herramientas para
+el análisis de datos y la toma de decisiones
+en la Administración Pública.
+
+Mediante el paquete Caret de R, se compararon
+tres modelos predictivos: la regresión lineal,
+el árbol de regresión y el bosque aleatorio,
+utilizando las métricas RMSE, MAE y R².
+
+Los ejercicios desarrollados permitieron
+reconocer que un modelo más complejo no
+necesariamente ofrece mejores resultados y
+que su selección debe considerar tanto la
+capacidad predictiva como la facilidad de
+interpretación.
+
+Desde la Administración Pública, estas
+herramientas pueden contribuir a mejorar
+la planeación institucional, la asignación
+de recursos, la estimación de costos y
+la atención a la ciudadanía.
+
+Finalmente, es fundamental garantizar la
+calidad de los datos, la transparencia,
+la equidad territorial y la supervisión
+humana, de manera que el uso de modelos
+predictivos contribuya a una gestión pública
+más eficiente, responsable e incluyente.
