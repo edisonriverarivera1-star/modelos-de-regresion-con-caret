@@ -753,31 +753,6 @@ simulados, por lo que sería necesario evaluar
 el modelo con información real antes de
 implementarlo en una entidad pública.
 
-## .Selección definitiva del mejor modelo
-
-En la siguiente tabla se presentan los resultados
-del modelo seleccionado durante la validación
-cruzada y la evaluación final.
-
-| Métrica | Validación cruzada | Prueba |
-|---|---:|---:|
-| RMSE | 2.7661 | 2.7718 |
-| MAE | 2.2676 | 2.2949 |
-| R² | 0.7207 | 0.6992 |
-
-**Justificación de la selección**
-
-Se selecciona la regresión lineal porque obtuvo
-los menores valores de RMSE y MAE frente al
-árbol de regresión y al bosque aleatorio.
-
-Además, la similitud entre los resultados de
-la validación cruzada y del conjunto de prueba
-sugiere un desempeño predictivo estable.
-
-Su facilidad de interpretación y transparencia
-también favorecen su utilización como herramienta
-de apoyo en la Administración Pública.
 
 ## .Selección definitiva del mejor modelo
 

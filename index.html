@@ -150,8 +150,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#análisis-de-los-errores" id="toc-análisis-de-los-errores" class="nav-link" data-scroll-target="#análisis-de-los-errores"><span class="header-section-number">2.11</span> .Análisis de los errores</a></li>
   <li><a href="#interpretación-en-el-contexto-público" id="toc-interpretación-en-el-contexto-público" class="nav-link" data-scroll-target="#interpretación-en-el-contexto-público"><span class="header-section-number">2.12</span> .Interpretación en el contexto público</a></li>
   <li><a href="#selección-definitiva-del-mejor-modelo" id="toc-selección-definitiva-del-mejor-modelo" class="nav-link" data-scroll-target="#selección-definitiva-del-mejor-modelo"><span class="header-section-number">2.13</span> .Selección definitiva del mejor modelo</a></li>
-  <li><a href="#selección-definitiva-del-mejor-modelo-1" id="toc-selección-definitiva-del-mejor-modelo-1" class="nav-link" data-scroll-target="#selección-definitiva-del-mejor-modelo-1"><span class="header-section-number">2.14</span> .Selección definitiva del mejor modelo</a></li>
-  <li><a href="#buenas-prácticas-y-errores-frecuentes" id="toc-buenas-prácticas-y-errores-frecuentes" class="nav-link" data-scroll-target="#buenas-prácticas-y-errores-frecuentes"><span class="header-section-number">2.15</span> .Buenas prácticas y errores frecuentes</a></li>
+  <li><a href="#buenas-prácticas-y-errores-frecuentes" id="toc-buenas-prácticas-y-errores-frecuentes" class="nav-link" data-scroll-target="#buenas-prácticas-y-errores-frecuentes"><span class="header-section-number">2.14</span> .Buenas prácticas y errores frecuentes</a></li>
   </ul></li>
   <li><a href="#actividad-3.-predicción-de-costos-de-atención-ciudadana" id="toc-actividad-3.-predicción-de-costos-de-atención-ciudadana" class="nav-link" data-scroll-target="#actividad-3.-predicción-de-costos-de-atención-ciudadana"><span class="header-section-number">3</span> .Actividad 3. Predicción de costos de atención ciudadana</a>
   <ul class="collapse">
@@ -905,42 +904,8 @@ Bosque_aleatorio 2.946110 0.6595717 2.533552</code></pre>
 <p>Además, la similitud entre los resultados de la validación cruzada y del conjunto de prueba sugiere un desempeño predictivo estable.</p>
 <p>Su facilidad de interpretación y transparencia también favorecen su utilización como herramienta de apoyo en la Administración Pública.</p>
 </section>
-<section id="selección-definitiva-del-mejor-modelo-1" class="level2" data-number="2.14">
-<h2 data-number="2.14" class="anchored" data-anchor-id="selección-definitiva-del-mejor-modelo-1"><span class="header-section-number">2.14</span> .Selección definitiva del mejor modelo</h2>
-<p>En la siguiente tabla se presentan los resultados del modelo seleccionado durante la validación cruzada y la evaluación final.</p>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Métrica</th>
-<th style="text-align: right;">Validación cruzada</th>
-<th style="text-align: right;">Prueba</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>RMSE</td>
-<td style="text-align: right;">2.7661</td>
-<td style="text-align: right;">2.7718</td>
-</tr>
-<tr class="even">
-<td>MAE</td>
-<td style="text-align: right;">2.2676</td>
-<td style="text-align: right;">2.2949</td>
-</tr>
-<tr class="odd">
-<td>R²</td>
-<td style="text-align: right;">0.7207</td>
-<td style="text-align: right;">0.6992</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Justificación de la selección</strong></p>
-<p>Se selecciona la regresión lineal porque obtuvo los menores valores de RMSE y MAE frente al árbol de regresión y al bosque aleatorio.</p>
-<p>Además, la similitud entre los resultados de la validación cruzada y del conjunto de prueba sugiere un desempeño predictivo estable.</p>
-<p>Su facilidad de interpretación y transparencia también favorecen su utilización como herramienta de apoyo en la Administración Pública.</p>
-</section>
-<section id="buenas-prácticas-y-errores-frecuentes" class="level2" data-number="2.15">
-<h2 data-number="2.15" class="anchored" data-anchor-id="buenas-prácticas-y-errores-frecuentes"><span class="header-section-number">2.15</span> .Buenas prácticas y errores frecuentes</h2>
+<section id="buenas-prácticas-y-errores-frecuentes" class="level2" data-number="2.14">
+<h2 data-number="2.14" class="anchored" data-anchor-id="buenas-prácticas-y-errores-frecuentes"><span class="header-section-number">2.14</span> .Buenas prácticas y errores frecuentes</h2>
 <p><strong>Fuga de información</strong></p>
 <p>Para evitar la fuga de información, se separaron los datos antes de entrenar los modelos y se aplicó la validación cruzada únicamente al conjunto de entrenamiento.</p>
 <p><strong>Datos temporales</strong></p>
